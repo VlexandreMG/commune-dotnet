@@ -264,16 +264,61 @@ HAVING COUNT(c.id) <> ar.nombre;
 - pour un divorce, le couple doit avoir une ligne dans `Mariage` ;
 - un Défunt doit avoir une date de décès.
 
-**À décider :** remplacer `nombre` par `min` et `max` si un rôle peut être facultatif (0 ou 1 témoin, par exemple) ou multiple.
+**Décision :** on garde `nombre`. Pas de `min` / `max` : chaque rôle attendu doit avoir exactement `nombre` personnes.
 
 ### 4. Demandeur extérieur à la commune
 
 Le demandeur n'est pas forcément le concerné, et il peut venir d'ailleurs. Si c'est une `Personne`, il faut lui donner un logement, ce qui contredit la règle « toute personne est rattachée à un logement de la commune ».
 
-**Deux solutions :**
+Solutions étudiées :
 
 - rendre `id_logement` nullable pour les personnes externes ;
-- ou stocker le demandeur externe en texte libre (nom, numéro de CIN) dans `Demande_Acte`.
+- stocker le demandeur externe en texte libre (nom, numéro de CIN) dans `Demande_Acte` ;
+- **rattacher la personne externe à un logement d'une autre commune.**
+
+**Décision : rattacher la personne externe à un logement d'une autre commune.**
+
+Les tables `Commune`, `Fokotany` et `Logement` contiennent aussi les autres communes. Une personne externe est une `Personne` normale, avec une `Residence` dans un logement d'un fokontany d'une autre commune. La règle « toute personne est rattachée à un logement » reste donc vraie pour tout le monde.
+
+#### Exemple
+
+Rakoto Hery habite à Toamasina et vient demander l'acte de naissance de son neveu, né dans notre commune.
+
+| Commune | id | libelle | est_gestionnaire |
+|---|---|---|---|
+| | 1 | Antananarivo Renivohitra | 1 |
+| | 2 | Toamasina | 0 |
+
+| Fokotany | id | libelle | idCommune |
+|---|---|---|---|
+| | 1 | Analakely | 1 |
+| | 2 | Tanambao | 2 |
+
+| Logement | id | libelle | idFokotany |
+|---|---|---|---|
+| | 1 | Lot II A 45 | 1 |
+| | 2 | Lot 12 Tanambao | 2 |
+
+| Residence | idPersonne | idLogement | date_debut | date_fin |
+|---|---|---|---|---|
+| | Rakoto Hery | 2 | 2026-12-13 | NULL |
+
+Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quelle personne.
+
+#### Avantages
+
+- Pas de cas particulier : un externe est une personne comme les autres.
+- **Une arrivée depuis l'extérieur** fonctionne naturellement : on ferme la résidence dans l'autre commune et on en ouvre une dans la nôtre. On garde ainsi l'origine de la personne.
+- **Un départ vers une autre commune** fonctionne de la même façon, et on sait où la personne est partie.
+- **Un mariage avec une personne d'une autre commune** fonctionne aussi : l'époux externe existe déjà comme `Personne`.
+
+#### Points d'attention
+
+- **Savoir quelle est « notre » commune.** Il faut une colonne `est_gestionnaire` dans `Commune`, ou un paramètre de l'application.
+  - Les habitants de la commune sont les personnes dont la résidence actuelle (`date_fin IS NULL`) est dans un logement de la commune gestionnaire.
+  - Les dashboards par fokontany et par logement doivent filtrer sur cette commune.
+- **Peu d'informations sur les logements externes.** On ne connaît souvent qu'une adresse approximative : le `libelle` suffit, et les coordonnées géographiques sont laissées vides.
+- **Risque de doublons :** « Toamasina » saisi deux fois, ou la même personne externe créée deux fois. Il faut chercher l'existant avant de créer, par exemple par numéro de CIN si on l'ajoute à `Personne`.
 
 ### 5. Incohérences acceptées par la base
 
@@ -287,7 +332,8 @@ Le demandeur n'est pas forcément le concerné, et il peut venir d'ailleurs. Si 
 | Table          | Colonnes à ajouter                                         |
 |----------------|------------------------------------------------------------|
 | `Personne`     | prénom, sexe, lieu de naissance, date de décès             |
-| `Logement`     | latitude, longitude (coordonnée géographique demandée)     |
+| `Commune`      | est_gestionnaire (voir problème 4)                         |
+| `Logement`     | latitude, longitude (coordonnée géographique demandée) — **décidé** |
 | `Demande_Acte` | montant (voir problème 1), statut (en attente / délivré)   |
 
 ### 7. Orthographe
