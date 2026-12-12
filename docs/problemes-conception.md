@@ -282,12 +282,12 @@ Les tables `Commune`, `Fokotany` et `Logement` contiennent aussi les autres comm
 
 #### Exemple
 
-Rakoto Hery habite à Toamasina et vient demander l'acte de naissance de son neveu, né dans notre commune.
+Rakoto Hery habite à Toamasina et vient demander à la mairie d'Antananarivo l'acte de naissance de son neveu, né à Antananarivo.
 
-| Commune | id | libelle | est_gestionnaire |
-|---|---|---|---|
-| | 1 | Antananarivo Renivohitra | 1 |
-| | 2 | Toamasina | 0 |
+| Commune | id | libelle |
+|---|---|---|
+| | 1 | Antananarivo Renivohitra |
+| | 2 | Toamasina |
 
 | Fokotany | id | libelle | idCommune |
 |---|---|---|---|
@@ -303,7 +303,7 @@ Rakoto Hery habite à Toamasina et vient demander l'acte de naissance de son nev
 |---|---|---|---|---|
 | | Rakoto Hery | 2 | 2026-12-13 | NULL |
 
-Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quelle personne.
+Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quelle personne. La demande est enregistrée avec `idCommune = 1` (Antananarivo), car c'est cette mairie qui délivre l'acte et encaisse l'argent (voir « Plusieurs communes dans le même logiciel » ci-dessous).
 
 #### Avantages
 
@@ -314,11 +314,40 @@ Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quell
 
 #### Points d'attention
 
-- **Savoir quelle est « notre » commune.** Il faut une colonne `est_gestionnaire` dans `Commune`, ou un paramètre de l'application.
-  - Les habitants de la commune sont les personnes dont la résidence actuelle (`date_fin IS NULL`) est dans un logement de la commune gestionnaire.
-  - Les dashboards par fokontany et par logement doivent filtrer sur cette commune.
 - **Peu d'informations sur les logements externes.** On ne connaît souvent qu'une adresse approximative : le `libelle` suffit, et les coordonnées géographiques sont laissées vides.
 - **Risque de doublons :** « Toamasina » saisi deux fois, ou la même personne externe créée deux fois. Il faut chercher l'existant avant de créer, par exemple par numéro de CIN si on l'ajoute à `Personne`.
+
+#### Plusieurs communes dans le même logiciel
+
+**Décision :** le logiciel sert **plusieurs communes**, avec un dashboard par commune. Chaque commune a sa mairie : la mairie est l'administration de la commune, pas un niveau au-dessus.
+
+Conséquences sur le schéma :
+
+- **`Demande_Acte.idCommune`** : la commune dont la mairie a délivré l'acte et encaissé l'argent. Le dashboard par commune se base sur cette colonne, **pas sur l'adresse du demandeur**. Dans l'exemple, les 2000 Ar payés par Hery reviennent à Antananarivo, pas à Toamasina.
+- **`Utilisateur` (id, nom, login, mot_de_passe, idCommune)** : chaque agent est rattaché à sa commune. Il ne voit et ne gère que les données de sa commune : habitants, demandes, dashboards par fokontany et par logement.
+- Pas besoin de colonne pour « marquer » une commune : c'est la commune de l'agent connecté qui sert de filtre.
+
+```sql
+-- recette par commune, pour une date
+SELECT c.libelle, SUM(d.montant) AS recette
+FROM Demande_Acte d
+JOIN Commune c ON c.id = d.idCommune
+WHERE d.date = :date
+GROUP BY c.libelle;
+
+-- habitants actuels de la commune de l'agent connecté
+SELECT p.*
+FROM Personne p
+JOIN Residence r ON r.idPersonne = p.id AND r.date_fin IS NULL
+JOIN Logement l  ON l.id = r.idLogement
+JOIN Fokotany f  ON f.id = l.idFokotany
+WHERE f.idCommune = :idCommuneAgent;
+```
+
+**Décisions :**
+
+- **Même prix pour toutes les communes.** `Acte.prix` et `HistoActe` restent sans `idCommune` : un changement de prix s'applique partout.
+- **Les dashboards ont trois niveaux seulement : commune, fokontany, logement.** Pas de district ni de région au-dessus de `Commune`.
 
 ### 5. Incohérences acceptées par la base
 
@@ -332,9 +361,9 @@ Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quell
 | Table          | Colonnes à ajouter                                         |
 |----------------|------------------------------------------------------------|
 | `Personne`     | prénom, sexe, lieu de naissance, date de décès             |
-| `Commune`      | est_gestionnaire (voir problème 4)                         |
 | `Logement`     | latitude, longitude (coordonnée géographique demandée) — **décidé** |
-| `Demande_Acte` | montant (voir problème 1), statut (en attente / délivré)   |
+| `Demande_Acte` | montant (voir problème 1), idCommune (voir problème 4), statut (en attente / délivré) |
+| `Utilisateur` (nouvelle) | id, nom, login, mot_de_passe, idCommune (voir problème 4) |
 
 ### 7. Orthographe
 
