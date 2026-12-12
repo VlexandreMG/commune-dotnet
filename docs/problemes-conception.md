@@ -71,8 +71,8 @@ Ce calcul donne **3500**. Il est juste, mais ajoute une sous-requête par demand
 
 ```sql
 -- à l'enregistrement de la demande
-INSERT INTO Demande_Acte (idActe, idDemandeur, idConcerne, date, montant)
-SELECT 1, 1, 3, '2026-12-13', prix FROM Acte WHERE id = 1;
+INSERT INTO Demande_Acte (idActe, idDemandeur, date, montant)
+SELECT 1, 1, '2026-12-13', prix FROM Acte WHERE id = 1;
 
 -- dashboard
 SELECT SUM(montant) FROM Demande_Acte;
@@ -140,7 +140,7 @@ Exemple : Rabe Andry (H) et Rasoa Fara (F) se marient en 2019, puis Fara demande
 |----|-------------|-------------|--------------|--------------|----------------------|-----------|
 | 2  | Andry       | Fara        | 2019-04-13   | 2026-10-02   | Fara                 | divorce   |
 
-`Demande_Acte` (acte de divorce) : `idDemandeur` = le frère de Fara, `idConcerne` = Fara. Le demandeur de l'acte n'est donc pas celle qui a demandé le divorce.
+`Demande_Acte` (acte de divorce) : `idDemandeur` = le frère de Fara. Les concernés, dans `Demande_Acte_Concerne` (voir problème 3), sont Andry (Époux) et Fara (Épouse). Le demandeur de l'acte n'est donc pas celle qui a demandé le divorce.
 
 Qui a demandé le divorce, homme ou femme ?
 
@@ -159,7 +159,72 @@ Remarque : un veuvage met aussi fin à l'union. On peut le déduire de la date d
 
 `Demande_Acte` n'a qu'un seul `idConcerne`, alors qu'un acte de mariage concerne les deux époux.
 
-**Correction possible :** une table `Demande_Acte_Concerne` (idDemandeActe, idPersonne, role), ou lier l'acte de mariage à la ligne de `Union`.
+Deux corrections ont été étudiées :
+
+- **A.** Une table `Demande_Acte_Concerne`, avec une ligne par personne concernée.
+- **B.** Une colonne `idMariage` dans `Demande_Acte`, qui pointe vers la ligne de `Mariage`.
+
+**Décision : correction A**, avec une table `Role` pour la liste des rôles.
+
+Raisons :
+
+- elle fonctionne pour tous les actes, quel que soit le nombre de personnes concernées ;
+- l'historique des actes d'une personne (fiche personne) s'obtient avec une seule requête.
+
+#### Schéma retenu
+
+```sql
+Role                  (id, libelle)
+Demande_Acte          (id, idActe, idDemandeur, date, montant)   -- idConcerne est supprimé
+Demande_Acte_Concerne (id, idDemandeActe, idPersonne, idRole)
+```
+
+#### Exemple
+
+La mère de Balou demande l'acte de mariage de Balou et Elia.
+
+`Role`
+
+| id | libelle |
+|----|---------|
+| 1  | Enfant  |
+| 2  | Époux   |
+| 3  | Épouse  |
+| 4  | Défunt  |
+
+`Demande_Acte`
+
+| id | idActe          | idDemandeur   | date       |
+|----|-----------------|---------------|------------|
+| 10 | Acte de mariage | Mère de Balou | 2026-12-13 |
+
+`Demande_Acte_Concerne`
+
+| id | idDemandeActe | idPersonne | idRole     |
+|----|---------------|------------|------------|
+| 1  | 10            | Balou      | 2 (Époux)  |
+| 2  | 10            | Elia       | 3 (Épouse) |
+
+Une demande d'acte de naissance n'a qu'une seule ligne dans `Demande_Acte_Concerne` (rôle « Enfant »).
+
+#### Historique des actes d'une personne
+
+```sql
+SELECT a.libelle, d.date, r.libelle AS role
+FROM Demande_Acte_Concerne c
+JOIN Demande_Acte d ON d.id = c.idDemandeActe
+JOIN Acte a         ON a.id = d.idActe
+JOIN Role r         ON r.id = c.idRole
+WHERE c.idPersonne = :idPersonne
+ORDER BY d.date;
+```
+
+#### Point d'attention
+
+La base ne vérifie pas qu'un acte de mariage a bien un « Époux » et une « Épouse », ni qu'un rôle convient à l'acte demandé. Deux possibilités :
+
+- faire ce contrôle dans l'application ;
+- ajouter une table `Acte_Role` (idActe, idRole, nombre), sur le même principe que `Acte_info`, pour lister les rôles attendus par chaque acte.
 
 ### 4. Demandeur extérieur à la commune
 
