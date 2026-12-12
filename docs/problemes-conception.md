@@ -219,12 +219,52 @@ WHERE c.idPersonne = :idPersonne
 ORDER BY d.date;
 ```
 
-#### Point d'attention
+#### Rôles attendus par acte : table `Acte_Role`
 
-La base ne vérifie pas qu'un acte de mariage a bien un « Époux » et une « Épouse », ni qu'un rôle convient à l'acte demandé. Deux possibilités :
+**Le problème :** la base ne vérifie pas qu'un acte de mariage a bien un « Époux » et une « Épouse », ni qu'un rôle convient à l'acte demandé.
 
-- faire ce contrôle dans l'application ;
-- ajouter une table `Acte_Role` (idActe, idRole, nombre), sur le même principe que `Acte_info`, pour lister les rôles attendus par chaque acte.
+**Décision : table `Acte_Role`**, plutôt que des contrôles codés en dur dans l'application.
+
+C'est la solution la plus évolutive, car les règles sont des données et non du code. Pour ajouter un nouvel acte, il suffit d'insérer des lignes, sans modifier, recompiler ni redéployer l'application. Elle suit le même principe que `Acte_info` : `Acte_info` décrit les informations d'un acte, `Acte_Role` décrit les personnes concernées.
+
+```sql
+Acte_Role (id, idActe, idRole, nombre)
+```
+
+| id | idActe                  | idRole | nombre |
+|----|-------------------------|--------|--------|
+| 1  | Acte de naissance       | Enfant | 1      |
+| 2  | Acte de mariage         | Époux  | 1      |
+| 3  | Acte de mariage         | Épouse | 1      |
+| 4  | Divorce                 | Époux  | 1      |
+| 5  | Divorce                 | Épouse | 1      |
+| 6  | Acte de décès           | Défunt | 1      |
+
+`Acte_Role` sert à deux choses dans l'application :
+
+1. **Générer le formulaire** de demande : quelles personnes saisir, avec quel rôle. Les champs à remplir viennent déjà de `Acte_info`.
+2. **Faire une seule vérification générique**, valable pour tous les actes : pour chaque rôle attendu, `Demande_Acte_Concerne` doit contenir exactement `nombre` personnes, et aucun rôle non prévu.
+
+```sql
+-- rôles dont le nombre de personnes ne correspond pas, pour une demande
+SELECT ar.idRole, ar.nombre, COUNT(c.id) AS saisis
+FROM Demande_Acte d
+JOIN Acte_Role ar ON ar.idActe = d.idActe
+LEFT JOIN Demande_Acte_Concerne c
+       ON c.idDemandeActe = d.id AND c.idRole = ar.idRole
+WHERE d.id = :idDemande
+GROUP BY ar.idRole, ar.nombre
+HAVING COUNT(c.id) <> ar.nombre;
+-- résultat vide = demande valide (vérifier aussi qu'aucun idRole saisi n'est absent de Acte_Role)
+```
+
+**Ce qui reste dans le code :** les règles qui comparent plusieurs données, par exemple :
+
+- l'Époux et l'Épouse doivent être deux personnes différentes ;
+- pour un divorce, le couple doit avoir une ligne dans `Mariage` ;
+- un Défunt doit avoir une date de décès.
+
+**À décider :** remplacer `nombre` par `min` et `max` si un rôle peut être facultatif (0 ou 1 témoin, par exemple) ou multiple.
 
 ### 4. Demandeur extérieur à la commune
 
