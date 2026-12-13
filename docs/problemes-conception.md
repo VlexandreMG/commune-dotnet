@@ -164,9 +164,11 @@ Résultat : Rasoa Fara, F.
 CHECK (motif_fin IS NULL OR motif_fin IN ('divorce', 'décès')),
 CHECK ((date_fin IS NULL) = (motif_fin IS NULL)),          -- les deux ensemble, ou aucun
 CHECK (id_demandeur_divorce IS NULL
-       OR (motif_fin = 'divorce'
+       OR (motif_fin IS NOT DISTINCT FROM 'divorce'
            AND id_demandeur_divorce IN (idPersonne1, idPersonne2)))
 ```
+
+Attention : avec `motif_fin = 'divorce'`, un mariage en cours (`motif_fin` NULL) avec un `id_demandeur_divorce` serait **accepté**. La comparaison donne NULL, et un `CHECK` qui vaut NULL laisse passer la ligne. `IS NOT DISTINCT FROM` traite NULL comme une valeur normale : le test vaut alors FALSE, et la ligne est refusée. Ce cas a été trouvé en testant le script SQL ([db/01_schema.sql](../db/01_schema.sql)).
 
 ### 3. Le mariage concerne deux personnes
 
