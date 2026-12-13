@@ -365,10 +365,44 @@ WHERE f.idCommune = :idCommuneAgent;
 
 ### 5. Incohérences acceptées par la base
 
-- **Info d'un autre acte :** une valeur de `Acte_info_valeur` peut pointer vers un `Acte_info` d'un autre acte. Dans le test, « Cause du décès » a été acceptée sur une demande d'acte de naissance.
-  **Correction :** contrôle côté application, ou `idActe` dans `Acte_info_valeur` avec une clé étrangère composite.
-- **Champs vides :** une demande sans demandeur (ou sans acte, sans concerné) est acceptée.
-  **Correction :** ajouter des `NOT NULL`.
+#### Incohérence 1 : une information qui n'appartient pas à l'acte demandé
+
+Une valeur de `Acte_info_valeur` peut pointer vers un `Acte_info` d'un autre acte que celui de la `Demande_Acte`. Dans le test, « Cause du décès » a été acceptée sur une demande d'acte de naissance.
+
+**Décision : contrôle dans l'application.** Avant d'enregistrer une valeur, l'application vérifie que `Acte_info.idActe` est égal à `Demande_Acte.idActe`. Ce contrôle se fait dans la même vérification générique que les rôles (`Acte_Role`, problème 3) : l'application lit `Acte_info` et `Acte_Role` de l'acte, et refuse tout ce qui n'y figure pas.
+
+```sql
+-- valeurs dont l'info n'appartient pas à l'acte de la demande (résultat vide = OK)
+SELECT v.id
+FROM Acte_info_valeur v
+JOIN Demande_Acte d ON d.id = v.idDemandeActe
+JOIN Acte_info ai   ON ai.id = v.id_Acte_info
+WHERE v.idDemandeActe = :idDemande
+  AND ai.idActe <> d.idActe;
+```
+
+Comme ce contrôle n'existe pas dans la base, **l'application doit être le seul moyen d'écrire dans la base** :
+
+- un compte de base de données dédié à l'application, dont le mot de passe est stocké dans la configuration du serveur (pas dans le code) ;
+- ce compte n'a que les droits nécessaires (`SELECT`, `INSERT`, `UPDATE`) : pas de `DROP`, ni de modification du schéma, ni de `DELETE` sur les tables d'historique ;
+- personne d'autre (agents, utilisateurs) n'a d'accès direct à la base. Les agents passent par l'application, avec leur compte `Utilisateur` (problème 4) ;
+- la base n'est pas accessible depuis l'extérieur du serveur ;
+- les écritures d'une demande (demande, concernés, valeurs) se font dans une **transaction** : tout est enregistré, ou rien.
+
+#### Incohérence 2 : des champs obligatoires laissés vides
+
+Une demande sans demandeur (ou sans acte, sans concerné) est acceptée, car aucune colonne n'est déclarée obligatoire.
+
+**Décision : ajouter `NOT NULL`** sur les colonnes obligatoires, par exemple :
+
+- `Demande_Acte` : `idActe`, `idDemandeur`, `idCommune`, `date`, `montant`
+- `Demande_Acte_Concerne` : `idDemandeActe`, `idPersonne`, `idRole`
+- `Acte_info_valeur` : `idDemandeActe`, `id_Acte_info`
+- `Fokotany.idCommune`, `Logement.idFokotany`, `Personne.nom`
+- `Residence` : `idPersonne`, `idLogement`, `date_debut`
+- `Mariage` : `idPersonne1`, `idPersonne2`, `date_mariage`
+
+Les `NOT NULL` restent dans la base, même si l'application vérifie aussi : ils ne coûtent rien et protègent contre une erreur de programmation.
 
 ### 6. Colonnes manquantes
 
