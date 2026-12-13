@@ -161,14 +161,17 @@ Résultat : Rasoa Fara, F.
 #### Contraintes de cohérence
 
 ```sql
+-- syntaxe Oracle, comme dans db/01_schema.sql
 CHECK (motif_fin IS NULL OR motif_fin IN ('divorce', 'décès')),
-CHECK ((date_fin IS NULL) = (motif_fin IS NULL)),          -- les deux ensemble, ou aucun
+-- date_fin et motif_fin : les deux ensemble, ou aucun
+CHECK ((date_fin IS NULL AND motif_fin IS NULL)
+       OR (date_fin IS NOT NULL AND motif_fin IS NOT NULL)),
 CHECK (id_demandeur_divorce IS NULL
-       OR (motif_fin IS NOT DISTINCT FROM 'divorce'
-           AND id_demandeur_divorce IN (idPersonne1, idPersonne2)))
+       OR (motif_fin IS NOT NULL AND motif_fin = 'divorce'
+           AND id_demandeur_divorce IN (id_personne1, id_personne2)))
 ```
 
-Attention : avec `motif_fin = 'divorce'`, un mariage en cours (`motif_fin` NULL) avec un `id_demandeur_divorce` serait **accepté**. La comparaison donne NULL, et un `CHECK` qui vaut NULL laisse passer la ligne. `IS NOT DISTINCT FROM` traite NULL comme une valeur normale : le test vaut alors FALSE, et la ligne est refusée. Ce cas a été trouvé en testant le script SQL ([db/01_schema.sql](../db/01_schema.sql)).
+Attention : sans `motif_fin IS NOT NULL`, un mariage en cours (`motif_fin` NULL) avec un `id_demandeur_divorce` serait **accepté**. La comparaison `motif_fin = 'divorce'` donne NULL, et un `CHECK` qui vaut NULL laisse passer la ligne. Avec `motif_fin IS NOT NULL` en premier, le test vaut FALSE, et la ligne est refusée. Ce cas a été trouvé en testant le script SQL ([db/01_schema.sql](../db/01_schema.sql)).
 
 ### 3. Le mariage concerne deux personnes
 
@@ -413,8 +416,63 @@ Les `NOT NULL` restent dans la base, même si l'application vérifie aussi : ils
 | `Personne`     | prénom, sexe, lieu de naissance, date de décès, numéro de CIN (unique, nullable : voir problème 4) |
 | `Logement`     | latitude, longitude (coordonnée géographique demandée) — **décidé** |
 | `Demande_Acte` | montant (voir problème 1), idCommune (voir problème 4), statut (en attente / délivré) |
-| `Utilisateur` (nouvelle) | id, nom, login, mot_de_passe, idCommune (voir problème 4) |
+| `Utilisateur` (nouvelle) | id, login, mot_de_passe, type (ADMIN / PERSONNE), id_personne (voir problème 8) |
 
 ### 7. Orthographe
 
 « Fokotany » → **Fokontany**.
+
+### 8. Comptes de l'application et circuit d'une personne
+
+**Décision : deux types de comptes**, dans la table `utilisateur` :
+
+| Type | Peut faire | Lié à |
+|---|---|---|
+| `ADMIN` | Dashboard de chaque commune, CRUD complet, validation des demandes | rien (`id_personne` vide) |
+| `PERSONNE` | Faire une demande d'acte, obtenir ses actes, voir son historique | sa ligne de `personne` (un seul compte par personne) |
+
+Une personne se connecte avec son **numéro de CIN** : seuls les adultes ont donc un compte. Pour un enfant, ce sont les parents qui demandent.
+
+Ces comptes sont ceux de l'**application**. Ils n'ont rien à voir avec les comptes Oracle : l'application se connecte toujours à la base avec `COMMUNE_APP` (problème 5).
+
+#### Circuit d'une demande
+
+1. **La personne choisit un acte.** Le formulaire est construit à partir de `acte_role` (personnes concernées, avec leur rôle) et de `acte_info` (informations à saisir).
+2. **Elle valide.** L'application enregistre en une seule transaction :
+   - `demande_acte`, avec :
+     - `id_demandeur` = la personne connectée ;
+     - `montant` = prix du jour ;
+     - `statut` = `EN_ATTENTE` ;
+     - `id_commune` = **commune de résidence actuelle de la personne concernée** (automatique) ;
+   - les concernés (`demande_acte_concerne`) ;
+   - les valeurs (`acte_info_valeur`).
+3. **L'admin vérifie la demande.** Il la passe à `REFUSE`, ou il applique les effets de l'acte (naissance : création de l'enfant ; mariage : ligne `mariage` ; changement de résidence : fermeture et ouverture de `residence`...) puis la passe à `DELIVRE`.
+4. **La personne télécharge ou imprime l'acte délivré.**
+
+**Décision pour la naissance :** ce sont les parents qui saisissent l'enfant dans la demande. L'admin crée l'enfant dans `personne` au moment de la validation.
+
+#### Historique
+
+**Décision :** un écran « Historique » dans l'espace personne affiche tout ce qui concerne la personne, en une seule liste triée par date. Il lit la vue `v_historique_personne` ([db/01_schema.sql](../db/01_schema.sql)), qui rassemble :
+
+- les demandes qu'elle a faites ;
+- les actes qui la concernent, demandés par quelqu'un d'autre ;
+- ses arrivées dans un logement et ses départs ;
+- ses mariages et leurs fins.
+
+```sql
+SELECT * FROM v_historique_personne WHERE id_personne = :moi ORDER BY date_evenement DESC;
+```
+
+#### Reporté à plus tard
+
+On commence avec un compte `PERSONNE` simple. Ces points seront traités ensuite :
+
+- **Naissance :**
+  - rôles Père et Mère ;
+  - informations de l'enfant (nom, prénom, sexe, date et lieu de naissance) dans `acte_info` ;
+  - vérification des rôles faite à la validation par l'admin ;
+  - commune qui encaisse = celle de la mère.
+- **Père inconnu :** `acte_role.nombre` est exact, il faudra autoriser l'absence du Père.
+- **Mariage entre deux communes :** laquelle encaisse ?
+- **Changement de résidence :** la commune qui encaisse est-elle celle de départ ou celle d'arrivée ?

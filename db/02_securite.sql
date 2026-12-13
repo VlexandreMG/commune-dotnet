@@ -1,32 +1,33 @@
 -- =====================================================================
---  Sécurité : seule l'application écrit dans la base (pb 5)
+--  Droits du compte de l'application (pb 5) : seule l'application écrit dans la base
 --
---  À exécuter par un administrateur, en passant le mot de passe en variable
---  (il ne doit jamais être écrit dans ce fichier ni dans le code) :
+--  À exécuter connecté en tant que COMMUNE, après 01_schema.sql :
+--    sqlplus commune/<mot_de_passe>@<service> @db/02_securite.sql
 --
---    psql -d commune -v app_password='...' -f db/02_securite.sql
+--  À relancer après chaque ajout de table ou de vue.
 --
---  Le mot de passe est ensuite stocké dans la configuration du serveur
---  (variable d'environnement ou secrets .NET), pas dans appsettings.json versionné.
+--  Côté .NET, l'application se connecte avec COMMUNE_APP. Les tables appartiennent
+--  à COMMUNE : utiliser le schéma par défaut "COMMUNE" (EF Core : HasDefaultSchema),
+--  ou "ALTER SESSION SET CURRENT_SCHEMA = commune" à la connexion.
+--  Le mot de passe va dans la configuration du serveur (variable d'environnement,
+--  secrets .NET), jamais dans un appsettings.json versionné.
 -- =====================================================================
 
--- Compte utilisé par l'application, et par elle seule.
-CREATE ROLE commune_app LOGIN PASSWORD :'app_password';
-
--- Personne d'autre ne peut créer d'objets dans le schéma.
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-
-GRANT CONNECT ON DATABASE commune TO commune_app;
-GRANT USAGE ON SCHEMA public TO commune_app;
+WHENEVER SQLERROR EXIT FAILURE
 
 -- Lire, ajouter, modifier. Pas de DELETE : l'historique est conservé.
--- Pas de DROP / ALTER : l'application ne peut pas modifier la structure.
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO commune_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO commune_app;
+-- Pas de DROP / ALTER : COMMUNE_APP ne possède pas les tables.
+BEGIN
+    FOR t IN (SELECT table_name FROM user_tables) LOOP
+        EXECUTE IMMEDIATE 'GRANT SELECT, INSERT, UPDATE ON ' || t.table_name || ' TO commune_app';
+    END LOOP;
+    FOR v IN (SELECT view_name FROM user_views) LOOP
+        EXECUTE IMMEDIATE 'GRANT SELECT ON ' || v.view_name || ' TO commune_app';
+    END LOOP;
+END;
+/
 
--- Les tables d'historique ne se modifient pas après coup, sauf pour fermer une période.
+-- Les anciens prix ne se modifient pas : un changement de prix ajoute une ligne.
 REVOKE UPDATE ON histo_acte FROM commune_app;
 
--- Rappel : dans pg_hba.conf / postgresql.conf, n'autoriser les connexions
--- que depuis le serveur de l'application (listen_addresses, règles hôte).
+-- Rappel : n'ouvrir le listener Oracle (port 1521) qu'au serveur de l'application.
