@@ -94,7 +94,9 @@ L'exigence « garder tout l'historique » n'est pas respectée :
 **Correction :**
 
 - `Residence` (id, idPersonne, idLogement, date_debut, date_fin)
-- `Union` (id, idPersonne1, idPersonne2, date_mariage, date_divorce)
+- `Mariage` (id, idPersonne1, idPersonne2, date_mariage, date_fin, motif_fin, id_demandeur_divorce)
+
+La table s'appelle `Mariage` et non `Union`, car `UNION` est un mot réservé en SQL.
 
 #### `Residence` : une ligne par personne et par période dans un logement
 
@@ -113,47 +115,58 @@ Exemple : une famille de 3 personnes au logement 1, puis le père déménage au 
 - **Historique du père :** il a habité le logement 1 de 2015 à 2026, puis le logement 2.
 - **Départ de la commune :** on renseigne `date_fin` sur la dernière ligne, sans en créer de nouvelle.
 
-#### `Union` : une ligne par mariage
+#### `Mariage` : une ligne par mariage
 
-`date_divorce = NULL` signifie que le couple est toujours marié. Un divorce renseigne `date_divorce`, et un remariage crée une nouvelle ligne : l'ancien mariage reste dans l'historique.
+- `date_fin = NULL` : le couple est toujours marié.
+- La fin d'un mariage renseigne `date_fin` et `motif_fin`, qui vaut `divorce` ou `décès`. Le veuvage est donc enregistré explicitement.
+- Un remariage crée une nouvelle ligne : l'ancien mariage reste dans l'historique.
 
-| id | idPersonne1 | idPersonne2 | date_mariage | date_divorce |
-|----|-------------|-------------|--------------|--------------|
-| 1  | 1           | 2           | 2014-08-20   | NULL         |
+| id | idPersonne1 | idPersonne2 | date_mariage | date_fin | motif_fin | id_demandeur_divorce |
+|----|-------------|-------------|--------------|----------|-----------|----------------------|
+| 1  | 1           | 2           | 2014-08-20   | NULL     | NULL      | NULL                 |
 
-Conjoint actuel d'une personne : `WHERE (idPersonne1 = X OR idPersonne2 = X) AND date_divorce IS NULL`.
+Conjoint actuel d'une personne : `WHERE (idPersonne1 = X OR idPersonne2 = X) AND date_fin IS NULL`.
 
 #### Savoir qui a demandé le divorce
 
-`Union` ne dit pas qui est à l'origine du divorce, et `Personne` n'a pas de colonne `sexe` (voir problème 6).
-
 On pourrait penser à utiliser `Demande_Acte.idDemandeur` de l'acte de divorce, mais ce n'est **pas fiable** : le demandeur d'un acte n'est pas forcément le concerné. Un parent ou un avocat peut venir chercher l'acte, et le même acte peut être redemandé plusieurs fois.
 
-**Correction :** ajouter dans `Union` une colonne `id_demandeur_divorce`, nullable :
+**Décision :** colonne `id_demandeur_divorce` dans `Mariage`, nullable :
 
 - l'id de l'époux qui a demandé le divorce ;
-- `NULL` si le couple est encore marié, ou si le divorce est par consentement mutuel (dans ce cas, préciser avec `motif_fin`).
+- `NULL` si le couple est encore marié, si le mariage a pris fin par décès, ou si le divorce est par consentement mutuel.
 
-Exemple : Rabe Andry (H) et Rasoa Fara (F) se marient en 2019, puis Fara demande le divorce en 2026. Son frère vient ensuite chercher une copie de l'acte.
+Pour savoir si un couple est encore marié, on teste `date_fin IS NULL`, jamais `id_demandeur_divorce`.
 
-| id | idPersonne1 | idPersonne2 | date_mariage | date_divorce | id_demandeur_divorce | motif_fin |
-|----|-------------|-------------|--------------|--------------|----------------------|-----------|
-| 2  | Andry       | Fara        | 2019-04-13   | 2026-10-02   | Fara                 | divorce   |
+Exemple : Rabe Andry (H) et Rasoa Fara (F) se marient en 2019, puis Fara demande le divorce en 2026. Son frère vient ensuite chercher une copie de l'acte. Un autre couple, Koto et Lala, est séparé par le décès de Koto.
+
+| id | idPersonne1 | idPersonne2 | date_mariage | date_fin   | motif_fin | id_demandeur_divorce |
+|----|-------------|-------------|--------------|------------|-----------|----------------------|
+| 2  | Andry       | Fara        | 2019-04-13   | 2026-10-02 | divorce   | Fara                 |
+| 3  | Koto        | Lala        | 2001-02-10   | 2025-07-19 | décès     | NULL                 |
 
 `Demande_Acte` (acte de divorce) : `idDemandeur` = le frère de Fara. Les concernés, dans `Demande_Acte_Concerne` (voir problème 3), sont Andry (Époux) et Fara (Épouse). Le demandeur de l'acte n'est donc pas celle qui a demandé le divorce.
 
-Qui a demandé le divorce, homme ou femme ?
+Qui a demandé le divorce, homme ou femme ? (nécessite la colonne `sexe` de `Personne`, voir problème 6)
 
 ```sql
 SELECT p.nom, p.sexe
-FROM `Union` u
-JOIN Personne p ON p.id = u.id_demandeur_divorce
-WHERE u.id = 2;
+FROM Mariage m
+JOIN Personne p ON p.id = m.id_demandeur_divorce
+WHERE m.id = 2;
 ```
 
 Résultat : Rasoa Fara, F.
 
-Remarque : un veuvage met aussi fin à l'union. On peut le déduire de la date de décès de la personne, ou renommer la colonne en `date_fin` avec un `motif_fin` (divorce / décès).
+#### Contraintes de cohérence
+
+```sql
+CHECK (motif_fin IS NULL OR motif_fin IN ('divorce', 'décès')),
+CHECK ((date_fin IS NULL) = (motif_fin IS NULL)),          -- les deux ensemble, ou aucun
+CHECK (id_demandeur_divorce IS NULL
+       OR (motif_fin = 'divorce'
+           AND id_demandeur_divorce IN (idPersonne1, idPersonne2)))
+```
 
 ### 3. Le mariage concerne deux personnes
 
@@ -315,7 +328,8 @@ Hery peut ensuite être `idDemandeur` dans `Demande_Acte`, comme n'importe quell
 #### Points d'attention
 
 - **Peu d'informations sur les logements externes.** On ne connaît souvent qu'une adresse approximative : le `libelle` suffit, et les coordonnées géographiques sont laissées vides.
-- **Risque de doublons :** « Toamasina » saisi deux fois, ou la même personne externe créée deux fois. Il faut chercher l'existant avant de créer, par exemple par numéro de CIN si on l'ajoute à `Personne`.
+- **Risque de doublons :** « Toamasina » saisi deux fois, ou la même personne externe créée deux fois. Il faut chercher l'existant avant de créer.
+  **Décision :** on ajoute le numéro de CIN dans `Personne`, avec une contrainte d'unicité. Il est nullable, car un enfant n'a pas de CIN : pour lui, la recherche se fait par nom, date de naissance et parents.
 
 #### Plusieurs communes dans le même logiciel
 
@@ -360,7 +374,7 @@ WHERE f.idCommune = :idCommuneAgent;
 
 | Table          | Colonnes à ajouter                                         |
 |----------------|------------------------------------------------------------|
-| `Personne`     | prénom, sexe, lieu de naissance, date de décès             |
+| `Personne`     | prénom, sexe, lieu de naissance, date de décès, numéro de CIN (unique, nullable : voir problème 4) |
 | `Logement`     | latitude, longitude (coordonnée géographique demandée) — **décidé** |
 | `Demande_Acte` | montant (voir problème 1), idCommune (voir problème 4), statut (en attente / délivré) |
 | `Utilisateur` (nouvelle) | id, nom, login, mot_de_passe, idCommune (voir problème 4) |
