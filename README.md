@@ -17,8 +17,9 @@ cp /home/balou/S5/MrTahina/cinema/build-file/lib/*.jar build-file/lib/
 cp commune-ejb/src/java/apj.properties.exemple commune-ejb/src/java/apj.properties
 #    puis y mettre le mot de passe du compte Oracle
 
-# 3. La base, dans le compte commune
-#    db/socle/00_socle_apj.sql   (connexion, menu, historique d'APJ)
+# 3. La base
+#    db/socle/00_compte_oracle.sql  (en sysdba : crée le compte, voir docs/etapes/01_compte_oracle.md)
+#    db/socle/01_socle_apj.sql      (connexion, menu, historique d'APJ)
 #    puis les scripts métier de db/
 ```
 
@@ -47,5 +48,5 @@ commune-java/
 │   ├── src/java/servlet/  servlets du projet (la future API pour Angular)
 │   └── web/               index.jsp, WEB-INF/, pages/ du socle, CSS, JS, images
 ├── db/                    scripts SQL (socle/ = tables d'APJ)
-└── docs/                  conception
+└── docs/                  conception de la commune, etapes/ (une doc par étape), cinema/ (docs du cinéma, en référence)
 ```

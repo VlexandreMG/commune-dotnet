@@ -1,6 +1,6 @@
 -- ============================================================
 -- Commune : tables du SOCLE APJ (connexion, menu, historique)
--- A executer dans le compte Oracle COMMUNE, AVANT les tables métier (db/01_schema.sql).
+-- A executer dans le compte Oracle COMMUNE, apres 00_compte_oracle.sql et AVANT les tables métier (db/01_schema.sql).
 --
 -- Les tables sont recopiees depuis le schema ARBIOCHEMSTANDARD (meme instance Oracle).
 -- On ne garde que ce dont ont besoin la connexion (testLogin.jsp), module.jsp,
