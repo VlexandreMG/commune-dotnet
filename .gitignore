@@ -1,0 +1,19 @@
+# Dossiers produits par ant (reconstruits à chaque build)
+build-file/commune_jar/
+build-file/commune_war/
+build-file/ear/
+
+# Fichiers d'IDE et du système
+*.iml
+.idea/
+.vscode/
+*.class
+
+# Bibliothèques (~126 Mo) : recopiées depuis cinema, voir README.md
+build-file/lib/*.jar
+
+# Connexion à la base (mot de passe) : partir de apj.properties.exemple
+commune-ejb/src/java/apj.properties
+
+# Réécrit à chaque build
+commune-war/web/dateBuild.txt

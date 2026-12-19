@@ -1,0 +1,6 @@
+# Connexion d'APJ à la base. Recopier ce fichier en apj.properties (non versionné)
+# et y mettre le vrai mot de passe.
+apj.connection.url=jdbc:oracle:thin:@127.0.0.1:1521:EE
+apj.connection.user=commune
+apj.connection.password=A_REMPLACER
+apj.debug=true
