@@ -1,3 +1,4 @@
+-- Active: 1797801581467@@@443@jdbcoraclethin@127.0.0.11521EE@COMMUNE
 -- ============================================================
 -- Table FOKONTANY (format APJ, Oracle 11g)
 -- A executer connecte en COMMUNE, apres 01_commune.sql.
