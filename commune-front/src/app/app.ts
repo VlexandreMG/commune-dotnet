@@ -21,7 +21,12 @@ export class App {
   ];
 
   communeChoisie = signal<Commune |null>(null);
-  choisirCommune(c: Commune) {
+
+  choisir(c: Commune) {
     this.communeChoisie.set(c);
+  }
+
+  annuler() {
+    this.communeChoisie.set(null);
   }
 }

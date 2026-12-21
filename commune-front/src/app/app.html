@@ -235,11 +235,22 @@
       <h1>Hello, {{ titre }}</h1>
       <ul>
         @for (c of communes; track c.id) {
-         <li>{{ c.libelle }}</li>
+         <li>
+          <button (click)="choisir(c)">{{ c.libelle }}</button>
+         </li>
          } @empty {
          <li>There are no items.</li>
         }
       </ul>
+
+      
+      @if (communeChoisie(); as choix) {
+        <p>Commune choisie : {{ choix.libelle }}</p>
+        <button (click)="annuler()">Annuler</button>
+      } @else {
+      <p>Clique sur une commune.</p>
+      }
+
       <p>Congratulations! Your app is running. 🎉</p>
     </div>
     <div class="divider" role="separator" aria-label="Divider"></div>
