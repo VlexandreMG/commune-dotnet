@@ -6,6 +6,12 @@ interface Commune {
   libelle: string;
 }
 
+interface Fokontany {
+  id: string;
+  libelle: string;
+  idcommune: string;
+}
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
@@ -14,6 +20,12 @@ interface Commune {
 
 export class App {
   titre = "Choisir une commune";
+
+  fokontany: Fokontany[] = [
+    { id: 'FKT000001', libelle: 'Analakely', idcommune: 'COM000001' },
+    { id: 'FKT000002', libelle: 'Isotry', idcommune: 'COM000001' },
+    { id: 'FKT000003', libelle: 'Mahazoarivo', idcommune: 'COM000002' }
+  ];
 
   communes: Commune[] = [
     {id: 'COM000001', libelle: "Antananarivo"},
