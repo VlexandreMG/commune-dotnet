@@ -19,4 +19,9 @@ export class App {
     {id: 'COM000001', libelle: "Antananarivo"},
     {id: 'COM000002', libelle: "Antsirabe"}
   ];
+
+  communeChoisie = signal<Commune |null>(null);
+  choisirCommune(c: Commune) {
+    this.communeChoisie.set(c);
+  }
 }
