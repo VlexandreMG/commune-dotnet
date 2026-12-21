@@ -1,12 +1,22 @@
 import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+
+
+interface Commune {
+  id: string;
+  libelle: string;
+}
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
+
 export class App {
-  protected readonly title = signal('commune-front');
+  titre = "Choisir une commune";
+
+  communes: Commune[] = [
+    {id: 'COM000001', libelle: "Antananarivo"},
+    {id: 'COM000002', libelle: "Antsirabe"}
+  ];
 }
