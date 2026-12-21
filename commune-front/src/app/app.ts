@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 
 
 interface Commune {
@@ -33,6 +33,10 @@ export class App {
   ];
 
   communeChoisie = signal<Commune |null>(null);
+
+  fokontanyAffiches = computed(() =>
+    this.fokontany.filter(f => f.idcommune === this.communeChoisie()?.id)
+  );
 
   choisir(c: Commune) {
     this.communeChoisie.set(c);

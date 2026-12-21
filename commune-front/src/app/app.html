@@ -246,10 +246,16 @@
       
       @if (communeChoisie(); as choix) {
         <p>Commune choisie : {{ choix.libelle }}</p>
+        @for (fk of fokontanyAffiches(); track fk.id) {
+          <li>{{ fk.libelle }}</li>
+        } @empty {
+          <li>Il n'y a pas de fokontany</li>
+        }
         <button (click)="annuler()">Annuler</button>
       } @else {
       <p>Clique sur une commune.</p>
       }
+      
 
       <p>Congratulations! Your app is running. 🎉</p>
     </div>
