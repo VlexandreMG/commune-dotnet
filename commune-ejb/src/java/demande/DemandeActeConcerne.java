@@ -6,7 +6,6 @@ import java.sql.Connection;
 /**
  * Une personne concernée par une demande d'acte, avec son rôle (la FILLE).
  * Colonne de liaison vers la mère : iddemandeacte.
- * Les contrôles sur l'ensemble des lignes sont dans DemandeActe.createObject.
  */
 public class DemandeActeConcerne extends ClassFille {
 

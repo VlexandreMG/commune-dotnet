@@ -1,10 +1,8 @@
 package personne;
 
-import bean.CGenUtil;
 import bean.ClassMAPTable;
 import java.sql.Connection;
 import java.sql.Date;
-import utils.CommuneUtil;
 
 /**
  * Un séjour d'une personne dans un logement.
@@ -34,30 +32,6 @@ public class Residence extends ClassMAPTable {
     // ④ Dire à APJ quel attribut est la clé
     @Override public String getTuppleID()       { return id; }
     @Override public String getAttributIDName() { return "id"; }
-
-    // ⑥ Les contrôles, juste avant l'enregistrement
-    @Override
-    public ClassMAPTable createObject(String u, Connection c) throws Exception {
-        if (datedebut == null) {
-            throw new Exception("La date d'arrivée dans le logement est obligatoire.");
-        }
-        if (datefin != null && datefin.before(datedebut)) {
-            throw new Exception("La date de départ ne peut pas être avant la date d'arrivée.");
-        }
-        // Une seule résidence en cours par personne (la base le vérifie aussi :
-        // index UX_RESIDENCE_EN_COURS ; ici, c'est pour afficher un message clair).
-        if (datefin == null) {
-            Object[] enCours = CGenUtil.rechercher(new Residence(), null, null, c,
-                    " and idpersonne = '" + CommuneUtil.echapper(idpersonne) + "' and datefin is null");
-            if (enCours != null && enCours.length > 0) {
-                Residence r = (Residence) enCours[0];
-                throw new Exception("Cette personne habite déjà le logement " + r.getIdlogement()
-                        + " depuis le " + CommuneUtil.date(r.getDatedebut())
-                        + ". Il faut d'abord enregistrer son départ de ce logement.");
-            }
-        }
-        return super.createObject(u, c);   // ← c'est ici que se fait l'INSERT
-    }
 
     // ⑤ Getters / setters pour CHAQUE attribut
     public String getId() { return id; }
