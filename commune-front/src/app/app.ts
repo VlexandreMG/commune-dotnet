@@ -52,10 +52,10 @@ export class App {
     this.fokontany.filter(f => f.idcommune === this.communeChoisie()?.id)
   );
 
-
+  logementAffiches = computed(() =>
+    this.logements.filter(l => l.idfokontany === this.fokontanyChoisie()?.id)
+  );
   
-  
-
   choisir(c: Commune) {
     this.communeChoisie.set(c);
   }

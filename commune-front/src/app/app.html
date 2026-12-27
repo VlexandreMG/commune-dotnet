@@ -262,6 +262,13 @@
       
       @if (fokontanyChoisie(); as foko) {
         <p>Fokontany choisie : {{foko.libelle}}</p>
+        <ul>
+          @for (log of logementAffiches(); track log.id) {
+            <li>{{ log.libelle }}</li>
+          } @empty {
+            <li>Il n'y a pas de logement</li>
+          }
+        </ul>
       } 
 
       <p>Congratulations! Your app is running. 🎉</p>
