@@ -248,7 +248,9 @@
         <p>Commune choisie : {{ choix.libelle }}</p>
         <ul>
           @for (fk of fokontanyAffiches(); track fk.id) {
-          <li>{{ fk.libelle }}</li>
+          <li>
+             <button (click)="choisir(fk)">{{ fk.libelle }}</button>
+          </li>
         } @empty {
           <li>Il n'y a pas de fokontany</li>
         }

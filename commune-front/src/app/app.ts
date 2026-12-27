@@ -27,6 +27,12 @@ interface Logement {
 export class App {
   titre = "Choisir une commune";
 
+  logements: Logement[] = [
+    { id: 'LOG000001', libelle: 'Lot A 12', idfokontany: 'FKT000001' },
+    { id: 'LOG000002', libelle: 'Lot A 15', idfokontany: 'FKT000001' },
+    { id: 'LOG000003', libelle: 'Lot B 3', idfokontany: 'FKT000003' }
+  ];
+
   fokontany: Fokontany[] = [
     { id: 'FKT000001', libelle: 'Analakely', idcommune: 'COM000001' },
     { id: 'FKT000002', libelle: 'Isotry', idcommune: 'COM000001' },
@@ -38,7 +44,7 @@ export class App {
     {id: 'COM000002', libelle: "Antsirabe"}
   ];
 
-  communeChoisie = signal<Commune |null>(null);
+  communeChoisie = signal<Commune| Fokontany |null>(null);
 
   fokontanyAffiches = computed(() =>
     this.fokontany.filter(f => f.idcommune === this.communeChoisie()?.id)
