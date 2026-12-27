@@ -58,6 +58,7 @@ export class App {
   
   choisir(c: Commune) {
     this.communeChoisie.set(c);
+    this.fokontanyChoisie.set(null);
   }
 
  choisirFk(f: Fokontany) {
@@ -66,5 +67,10 @@ export class App {
 
   annuler() {
     this.communeChoisie.set(null);
+    this.fokontanyChoisie.set(null);
+  }
+
+  annulerFk() {
+    this.fokontanyChoisie.set(null);
   }
 }
