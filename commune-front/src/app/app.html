@@ -249,7 +249,7 @@
         <ul>
           @for (fk of fokontanyAffiches(); track fk.id) {
           <li>
-             <button (click)="choisir(fk)">{{ fk.libelle }}</button>
+             <button (click)="choisirFk(fk)">{{ fk.libelle }}</button>
           </li>
         } @empty {
           <li>Il n'y a pas de fokontany</li>
@@ -260,6 +260,9 @@
       <p>Clique sur une commune.</p>
       }
       
+      @if (fokontanyChoisie(); as foko) {
+        <p>Fokontany choisie : {{foko.libelle}}</p>
+      } 
 
       <p>Congratulations! Your app is running. 🎉</p>
     </div>

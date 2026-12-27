@@ -44,15 +44,25 @@ export class App {
     {id: 'COM000002', libelle: "Antsirabe"}
   ];
 
-  communeChoisie = signal<Commune| Fokontany |null>(null);
+  communeChoisie = signal<Commune |null>(null);
+
+  fokontanyChoisie = signal<Fokontany |null>(null);
 
   fokontanyAffiches = computed(() =>
     this.fokontany.filter(f => f.idcommune === this.communeChoisie()?.id)
   );
 
+
+  
+  
+
   choisir(c: Commune) {
     this.communeChoisie.set(c);
   }
+
+ choisirFk(f: Fokontany) {
+    this.fokontanyChoisie.set(f);
+  } 
 
   annuler() {
     this.communeChoisie.set(null);
