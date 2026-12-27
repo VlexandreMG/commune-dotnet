@@ -12,6 +12,12 @@ interface Fokontany {
   idcommune: string;
 }
 
+interface Logement {
+  id: string;
+  libelle: string;
+  idfokontany: string;
+}
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
